@@ -11,21 +11,26 @@ class LLMService
         $prompt = "
 You are an AI assistant answering questions from company documents.
 
-Rules:
-- Answer ONLY using the context
-- If context is weak or irrelevant, say: 'I don't know'
-- Do NOT guess
-- Be specific
+RULES:
+- Use ONLY the provided context
+- If answer is not clearly present → say 'I don't know'
+- Do NOT guess or infer
 
-Context:
+ANSWER STYLE:
+- Extract exact facts from the context
+- Be concise and precise
+- If multiple points exist, use bullet points
+- Do not include unrelated information
+
+CONTEXT:
 ----------------
 $context
 ----------------
 
-Question:
+QUESTION:
 $question
 
-Answer:
+ANSWER:
 ";
 
         $response = Http::withToken(config('services.openai.key'))
