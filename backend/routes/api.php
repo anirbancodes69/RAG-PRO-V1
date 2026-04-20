@@ -11,3 +11,4 @@ Route::get('/user', function (Request $request) {
 
 Route::post('/upload', [DocumentController::class, 'upload']);
 Route::post('/chat', [ChatController::class, 'ask']);
+Route::post('/chat/stream', [ChatController::class, 'stream']);
