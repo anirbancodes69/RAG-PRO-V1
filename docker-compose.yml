@@ -1,0 +1,86 @@
+services:
+
+  app:
+    build:
+      context: ./docker/backend
+    container_name: laravel_app
+    restart: unless-stopped
+    volumes:
+      - ./backend:/var/www/
+    depends_on:
+      - db
+      - redis
+      - qdrant
+
+  nginx:
+    image: nginx
+    container_name: nginx_container
+    restart: unless-stopped
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+      - ./backend:/var/www/
+    ports:
+      - "8000:80"
+    depends_on:
+      - app
+    
+
+  db:
+    image: mysql:8
+    container_name: mysql_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: rag
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+
+  redis:
+    image: redis:alpine
+    container_name: redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  qdrant:
+    image: qdrant/qdrant
+    container_name: qdrant
+    ports:
+      - "6333:6333"
+
+  # redisinsight:
+  #   image: redis/redisinsight:latest
+  #   container_name: redisinsight_container
+  #   restart: unless-stopped
+  #   ports:
+  #     - "5540:5540"
+
+  # horizon:
+  #   build:
+  #     context: ./docker/php
+  #   container_name: horizon_container
+  #   command: php artisan horizon
+  #   restart: unless-stopped
+  #   depends_on:
+  #     - laravel_app
+  #     - redis
+  #   volumes:
+  #     - ./backend:/var/www/
+
+  
+  # scheduler:
+  #   build:
+  #     context: ./docker/php
+  #   container_name: scheduler_container
+  #   command: php artisan schedule:work
+  #   restart: unless-stopped
+  #   depends_on:
+  #     - laravel_app
+  #   volumes:
+  #     - ./backend:/var/www/
+  
+
+volumes:
+  db_data:
