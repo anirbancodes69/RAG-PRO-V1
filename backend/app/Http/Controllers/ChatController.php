@@ -81,4 +81,72 @@ class ChatController extends Controller
             'sources' => $sources
         ]);
     }
+
+    public function stream(Request $request)
+    {
+        while (ob_get_level() > 0) ob_end_flush();
+        ob_implicit_flush(true);
+
+        $question = $request->input('question');
+
+        $embedder = app(\App\Services\EmbeddingService::class);
+        $vectorSearch = app(\App\Services\VectorQueryService::class);
+        $keywordSearch = app(\App\Services\KeywordSearchService::class);
+        $llm = app(\App\Services\LLMService::class);
+
+        $queryEmbedding = $embedder->embedQuery($question);
+
+        $vectorResults = collect($vectorSearch->search($queryEmbedding));
+        $keywordResults = collect($keywordSearch->search($question));
+
+        $merged = $vectorResults
+            ->merge($keywordResults)
+            ->unique(fn($r) => $r['payload']['text'] ?? null)
+            ->sortByDesc('score')
+            ->values();
+
+        $filtered = $merged
+            ->filter(fn($r) => ($r['score'] ?? 0) > 0.2)
+            ->take(2);
+
+        $context = $filtered->pluck('payload.text')->implode("\n\n");
+
+        return response()->stream(function () use ($llm, $question, $context) {
+
+            $response = $llm->streamAnswer($question, $context);
+            $body = $response->getBody();
+
+            while (!$body->eof()) {
+                $chunk = $body->read(1024);
+
+                foreach (explode("\n", $chunk) as $line) {
+
+                    Log::info($chunk);
+
+                    if (!str_starts_with($line, 'data: ')) continue;
+
+                    $data = substr($line, 6);
+
+                    if ($data === '[DONE]') {
+                        echo "data: [DONE]\n\n";
+                        flush(); // ✅ only flush
+                        return;
+                    }
+
+                    $json = json_decode($data, true);
+
+                    $content = $json['choices'][0]['delta']['content'] ?? '';
+
+                    if ($content) {
+                        echo "data: " . $content . "\n\n";
+                        flush(); // ✅ ONLY THIS
+                    }
+                }
+            }
+        }, 200, [
+            "Content-Type" => "text/event-stream",
+            "Cache-Control" => "no-cache",
+            "Connection" => "keep-alive",
+        ]);
+    }
 }
